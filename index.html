@@ -1,0 +1,801 @@
+<!-- Task Planner — importance/urgency model with dynamic priority + categories. Saves to localStorage. -->
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#1a56db" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Task Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,500&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+<style>
+  :root {
+    --paper: #d4e4f5; --paper-2: #e4f0fd; --ink: #0e1f3c; --ink-soft: #3a5272;
+    --ink-faint: #7a96b4; --line: #a8bfd8; --line-soft: #bed2e8;
+    --accent: #1a56db; --accent-deep: #1040b4; --teal: #0369a1;
+    --p-high: #c8442e; --p-low: #3d7a4a;
+    --shadow: 0 1px 2px rgba(14,31,60,.06), 0 6px 18px rgba(14,31,60,.08);
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif; color: var(--ink);
+    background: radial-gradient(1200px 600px at 85% -10%, rgba(26,86,219,.09), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, rgba(3,105,161,.07), transparent 55%), var(--paper);
+    line-height: 1.45; min-height: 100vh; min-height: 100dvh; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: max(28px, env(safe-area-inset-top)) 18px 80px; }
+
+  .eyebrow { font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: var(--accent-deep); font-weight: 600; margin-bottom: 6px; }
+  h1 { font-family: 'Fraunces', Georgia, serif; font-weight: 500; font-size: clamp(28px, 7vw, 44px); letter-spacing: -.01em; line-height: 1.04; }
+  h1 em { font-style: italic; color: var(--accent); }
+  .stats { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 14px; font-size: 13.5px; color: var(--ink-soft); }
+  .stats b { color: var(--ink); font-weight: 700; }
+  .stats .dot { color: var(--line); }
+
+  .composer { background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 13px 13px 12px; margin: 24px 0 28px; }
+  .composer-row { display: flex; gap: 9px; align-items: center; }
+  #new-title { flex: 1; min-width: 0; border: none; background: transparent; outline: none; font: inherit; font-size: 16px; color: var(--ink); padding: 7px 4px; }
+  #new-title::placeholder { color: var(--ink-faint); }
+  .add-btn { border: none; cursor: pointer; font: inherit; font-weight: 600; background: var(--accent); color: #fff; padding: 9px 17px; border-radius: 10px; transition: background .15s, transform .08s; white-space: nowrap; }
+  .add-btn:active { transform: translateY(1px); background: var(--accent-deep); }
+
+  .composer-opts { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+  .composer-notes-row { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+  .composer-notes-row textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; padding: 8px 10px; resize: vertical; outline: none; }
+  .composer-notes-row textarea:focus { border-color: var(--accent); }
+  .opt-group { display: flex; flex-direction: column; gap: 5px; }
+  .opt-label { font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-faint); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; width: max-content; }
+  .seg button { border: none; background: transparent; cursor: pointer; font: inherit; font-size: 12.5px; color: var(--ink-soft); padding: 7px 11px; }
+  .seg.mini button { padding: 7px 10px; min-width: 32px; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: var(--ink); color: var(--paper-2); }
+  .date-field, .composer-cat { font: inherit; font-size: 12.5px; color: var(--ink-soft); border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px; background: transparent; }
+  .composer-cat { -webkit-appearance: none; appearance: none; padding-right: 26px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 8 8'%3E%3Cpath d='M1 2.5l3 3 3-3' stroke='%23a59a89' fill='none' stroke-width='1.4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 9px center; }
+
+  .sec-head { display: flex; align-items: baseline; gap: 12px; margin: 0 0 12px; }
+  .sec-head h2 { font-family: 'Fraunces', Georgia, serif; font-weight: 500; font-size: 20px; letter-spacing: -.01em; }
+  .sec-head .count { font-size: 12.5px; color: var(--ink-faint); font-weight: 600; }
+  .sec-head .rule { flex: 1; height: 1px; background: var(--line); align-self: center; }
+  section { margin-bottom: 32px; }
+
+  .focus-controls { background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 13px; margin-bottom: 13px; box-shadow: var(--shadow); }
+  .ctrl-line { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; }
+  .ctrl-line + .ctrl-line { margin-top: 10px; }
+  .ctrl-label { font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-faint); margin-right: 2px; }
+  .time-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .time-btns button { border: 1px solid var(--line); background: transparent; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink-soft); padding: 6px 13px; border-radius: 20px; transition: .12s; }
+  .time-btns button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .plan-summary { margin: 2px 0 12px; font-size: 13px; color: var(--ink-soft); }
+  .plan-summary b { color: var(--ink); }
+  .plan-summary .bar { height: 6px; border-radius: 6px; background: var(--line-soft); margin-top: 7px; overflow: hidden; }
+  .plan-summary .bar i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+  .toobig { font-size: 12.5px; color: var(--ink-faint); margin-top: 8px; }
+  .toobig b { color: var(--ink-soft); }
+
+  .cat-filter { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 13px; }
+  .cat-filter button { border: 1px solid var(--line); background: transparent; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; color: var(--ink-soft); padding: 5px 11px; border-radius: 20px; }
+  .cat-filter button.on { background: var(--ink); color: var(--paper-2); border-color: var(--ink); }
+
+  .task { display: flex; align-items: flex-start; gap: 12px; background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 13px 14px; margin-bottom: 9px; box-shadow: var(--shadow); animation: rise .35s cubic-bezier(.2,.7,.3,1) backwards; }
+  .task.suggested { border-left: 3px solid var(--accent); }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .check { flex: none; width: 22px; height: 22px; margin-top: 1px; border: 2px solid var(--ink-faint); border-radius: 50%; cursor: pointer; position: relative; transition: .15s; }
+  .check svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke: #fff; stroke-width: 3; fill: none; opacity: 0; transform: scale(.5); transition: .18s; }
+  .task.done .check { background: var(--teal); border-color: var(--teal); }
+  .task.done .check svg { opacity: 1; transform: scale(1); }
+  .body { flex: 1; min-width: 0; }
+  .title-line { font-size: 15.5px; font-weight: 500; word-wrap: break-word; overflow-wrap: anywhere; }
+  .task.done .title-line { color: var(--ink-faint); text-decoration: line-through; }
+  .reason { display: inline-block; font-size: 11px; font-weight: 600; color: var(--accent-deep); background: rgba(207,90,54,.10); padding: 2px 8px; border-radius: 20px; margin-left: 7px; vertical-align: middle; }
+  .meta { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+  .chip { font-size: 11.5px; font-weight: 600; padding: 4px 9px; border-radius: 20px; cursor: pointer; border: 1px solid transparent; user-select: none; }
+  .chip.lvl-hi { color: var(--p-high); background: rgba(200,68,46,.12); }
+  .chip.lvl-mid { color: var(--ink-soft); background: rgba(117,107,95,.10); }
+  .chip.lvl-lo { color: var(--p-low); background: rgba(111,138,106,.14); }
+  .chip.effort { color: var(--ink-soft); background: rgba(117,107,95,.10); }
+  .chip.due { color: var(--teal); background: rgba(47,125,110,.10); position: relative; }
+  .chip.due.overdue { color: #fff; background: var(--p-high); }
+  .chip.due input { border: none; background: transparent; font: inherit; color: inherit; width: 0; opacity: 0; position: absolute; inset: 0; }
+  .chip.due label { cursor: pointer; }
+  .cat-select { -webkit-appearance: none; appearance: none; border: 1px solid transparent; border-radius: 20px; font: inherit; font-size: 11.5px; font-weight: 600; padding: 4px 22px 4px 9px; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 8 8'%3E%3Cpath d='M1 2.5l3 3 3-3' stroke='%23a59a89' fill='none' stroke-width='1.4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; }
+  .actions { display: flex; gap: 2px; flex: none; }
+  .icon-btn { border: none; background: transparent; cursor: pointer; color: var(--ink-faint); padding: 6px; border-radius: 8px; line-height: 0; }
+  .icon-btn:active { color: var(--ink); background: var(--line-soft); }
+  .icon-btn.pinned { color: var(--accent); }
+  .icon-btn.has-notes { color: var(--teal); }
+  .icon-btn.has-recur { color: var(--teal); }
+
+  /* Chip-select dropdowns (imp / urg / effort / recur) */
+  .chip-select { -webkit-appearance: none; appearance: none; border: 1px solid transparent; border-radius: 20px; font: inherit; font-size: 11.5px; font-weight: 600; padding: 4px 22px 4px 9px; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 8 8'%3E%3Cpath d='M1 2.5l3 3 3-3' stroke='%237a96b4' fill='none' stroke-width='1.4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; }
+  .chip-select:focus { outline: none; border-color: var(--accent); }
+
+  /* Effective urgency badge (shown when nudged away from base) */
+  .eff-badge { font-size: 10.5px; font-weight: 700; color: var(--teal); background: rgba(3,105,161,.13); padding: 2px 7px; border-radius: 20px; margin-left: -2px; }
+
+  /* Drag and drop */
+  .task.dragging { opacity: .45; }
+  .drop-zone { display: none; border: 2px dashed var(--accent); border-radius: var(--radius); padding: 12px; text-align: center; font-size: 13px; color: var(--accent); font-weight: 600; margin-bottom: 9px; transition: background .15s; }
+  .drop-zone.visible { display: block; }
+  .drop-zone.over { background: rgba(26,86,219,.07); }
+
+  /* Nudged urgency indicator */
+  .chip em { font-style: normal; text-decoration: underline dotted; }
+
+  /* Completed date */
+  .completed-date { font-size: 11.5px; color: var(--ink-faint); margin-top: 4px; }
+
+  /* Recur chip */
+  .chip.recur { color: var(--ink-faint); background: rgba(117,107,95,.08); }
+  .chip.recur.active { color: var(--teal); background: rgba(47,125,110,.10); }
+
+  /* Category manager modal */
+  .catmgr-overlay { display: none; position: fixed; inset: 0; background: rgba(43,38,34,.45); backdrop-filter: blur(3px); z-index: 100; align-items: center; justify-content: center; padding: 20px; }
+  .catmgr-overlay.open { display: flex; }
+  .catmgr-modal { background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 40px rgba(43,38,34,.18); width: 100%; max-width: 480px; display: flex; flex-direction: column; max-height: 85vh; }
+  .catmgr-head { display: flex; align-items: center; gap: 10px; padding: 16px 16px 12px; border-bottom: 1px solid var(--line); }
+  .catmgr-head h3 { flex: 1; font-family: 'Fraunces', Georgia, serif; font-weight: 500; font-size: 18px; }
+  .catmgr-head .close-btn { border: none; background: transparent; cursor: pointer; color: var(--ink-faint); font-size: 18px; line-height: 1; padding: 4px; border-radius: 6px; }
+  .catmgr-list { flex: 1; overflow-y: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 7px; }
+  .catmgr-row { display: flex; align-items: center; gap: 8px; }
+  .catmgr-swatch { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+  .catmgr-input { flex: 1; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 13.5px; color: var(--ink); padding: 7px 10px; background: var(--paper); outline: none; }
+  .catmgr-input:focus { border-color: var(--accent); }
+  .catmgr-del { border: none; background: transparent; cursor: pointer; color: var(--ink-faint); font-size: 16px; padding: 4px 6px; border-radius: 6px; line-height: 1; }
+  .catmgr-del:hover { color: var(--p-high); background: rgba(200,68,46,.10); }
+  .catmgr-foot { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px 14px; border-top: 1px solid var(--line); gap: 8px; }
+  .catmgr-add-btn { border: 1px dashed var(--line); background: transparent; cursor: pointer; font: inherit; font-size: 13px; color: var(--ink-soft); padding: 7px 14px; border-radius: 9px; }
+  .catmgr-add-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .catmgr-save-btn { border: none; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; background: var(--accent); color: #fff; padding: 8px 18px; border-radius: 9px; }
+  .catmgr-save-btn:hover { background: var(--accent-deep); }
+
+  /* Notes modal */
+  .notes-overlay { display: none; position: fixed; inset: 0; background: rgba(43,38,34,.45); backdrop-filter: blur(3px); z-index: 100; align-items: center; justify-content: center; padding: 20px; }
+  .notes-overlay.open { display: flex; }
+  .notes-modal { background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 40px rgba(43,38,34,.18); width: 100%; max-width: 540px; display: flex; flex-direction: column; max-height: 80vh; }
+  .notes-modal-head { display: flex; align-items: flex-start; gap: 10px; padding: 16px 16px 12px; border-bottom: 1px solid var(--line); }
+  .notes-modal-head .task-name { flex: 1; font-family: 'Fraunces', Georgia, serif; font-weight: 500; font-size: 17px; line-height: 1.3; color: var(--ink); }
+  .notes-modal-head .close-btn { flex: none; border: none; background: transparent; cursor: pointer; color: var(--ink-faint); padding: 4px; border-radius: 6px; font-size: 18px; line-height: 1; margin-top: -2px; }
+  .notes-modal-head .close-btn:hover { color: var(--ink); background: var(--line-soft); }
+  .notes-textarea { flex: 1; border: none; outline: none; background: transparent; font: inherit; font-size: 14.5px; color: var(--ink); line-height: 1.6; padding: 14px 16px; resize: none; min-height: 180px; overflow-y: auto; }
+  .notes-textarea::placeholder { color: var(--ink-faint); }
+  .notes-modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 14px 12px; border-top: 1px solid var(--line); }
+  .notes-save-btn { border: none; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; background: var(--accent); color: #fff; padding: 8px 18px; border-radius: 9px; transition: background .15s; }
+  .notes-save-btn:hover { background: var(--accent-deep); }
+  .notes-cancel-btn { border: 1px solid var(--line); cursor: pointer; font: inherit; font-size: 13px; color: var(--ink-soft); background: transparent; padding: 8px 14px; border-radius: 9px; }
+  .notes-cancel-btn:hover { background: var(--line-soft); }
+
+  .empty { text-align: center; color: var(--ink-faint); font-size: 14px; padding: 24px 16px; border: 1px dashed var(--line); border-radius: var(--radius); }
+  .empty .big { font-family: 'Fraunces', serif; font-size: 18px; color: var(--ink-soft); display: block; margin-bottom: 4px; }
+  .done-toggle { cursor: pointer; background: none; border: none; font: inherit; color: var(--ink-faint); font-size: 13px; padding: 0; }
+  #done-list { display: none; }
+  #done-list.open { display: block; }
+
+  footer { margin-top: 36px; display: flex; gap: 9px; justify-content: center; flex-wrap: wrap; }
+  .foot-btn { background: none; border: 1px solid var(--line); cursor: pointer; font: inherit; font-size: 12.5px; color: var(--ink-soft); padding: 8px 14px; border-radius: 9px; transition: .12s; }
+  .foot-btn:active { background: var(--line-soft); }
+  .foot-btn.danger:active { color: var(--p-high); border-color: var(--p-high); }
+  .saving { width: 100%; text-align: center; font-size: 11.5px; color: var(--ink-faint); margin-top: 10px; height: 14px; opacity: 0; transition: opacity .3s; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow" id="today-label">Today</div>
+    <h1>What gets <em>done</em> today.</h1>
+    <div class="stats" id="stats"></div>
+  </header>
+
+  <div class="composer">
+    <div class="composer-row">
+      <input id="new-title" placeholder="Add a task…" autocomplete="off" />
+      <button class="add-btn" id="add-btn">Add</button>
+    </div>
+    <div class="composer-opts">
+      <div class="opt-group">
+        <span class="opt-label">Importance · 1 = top</span>
+        <div class="seg mini" id="seg-imp">
+          <button data-v="1">1</button><button data-v="2">2</button><button data-v="3" class="on">3</button><button data-v="4">4</button><button data-v="5">5</button>
+        </div>
+      </div>
+      <div class="opt-group">
+        <span class="opt-label">Urgency · 1 = top</span>
+        <div class="seg mini" id="seg-urg">
+          <button data-v="1">1</button><button data-v="2">2</button><button data-v="3" class="on">3</button><button data-v="4">4</button><button data-v="5">5</button>
+        </div>
+      </div>
+      <div class="opt-group">
+        <span class="opt-label">Category</span>
+        <select class="composer-cat" id="new-cat"></select>
+      </div>
+      <div class="opt-group">
+        <span class="opt-label">Time</span>
+        <div class="seg" id="seg-effort">
+          <button data-v="quick">~15m</button><button data-v="medium" class="on">~45m</button><button data-v="deep">~1h30</button>
+        </div>
+      </div>
+      <div class="opt-group">
+        <span class="opt-label">Due</span>
+        <input type="date" class="date-field" id="new-due" />
+      </div>
+    </div>
+    <div class="composer-notes-row">
+      <textarea id="new-notes" placeholder="Notes (optional)…" rows="2"></textarea>
+    </div>
+  </div>
+
+  <section id="today-section">
+    <div class="sec-head">
+      <h2 id="focus-title">Suggested focus</h2>
+      <span class="count" id="suggest-count"></span>
+      <span class="rule"></span>
+    </div>
+    <div class="focus-controls">
+      <div class="ctrl-line">
+        <span class="ctrl-label">I have</span>
+        <div class="time-btns" id="time-btns">
+          <button data-m="0" class="on">Any</button><button data-m="15">15m</button><button data-m="30">30m</button><button data-m="60">1h</button><button data-m="90">1h 30</button><button data-m="120">2h</button>
+        </div>
+      </div>
+      <div class="ctrl-line">
+        <span class="ctrl-label">For</span>
+        <input type="date" class="date-field" id="plan-date" />
+      </div>
+    </div>
+    <div class="plan-summary" id="plan-summary"></div>
+    <div class="drop-zone" id="focus-drop-zone">Drop here to pin to today's focus</div>
+    <div id="suggest-list"></div>
+  </section>
+
+  <section id="backlog-section">
+    <div class="sec-head"><h2>All tasks</h2><span class="count" id="backlog-count"></span><span class="rule"></span></div>
+    <div class="cat-filter" id="cat-filter"></div>
+    <div class="drop-zone" id="backlog-drop-zone">Drop here to remove from focus</div>
+    <div id="backlog-list"></div>
+  </section>
+
+  <section id="done-section">
+    <div class="sec-head"><h2>Completed</h2><span class="rule"></span><button class="done-toggle" id="done-toggle">show ▾</button></div>
+    <div id="done-list"></div>
+  </section>
+
+  <!-- Category manager modal -->
+  <div class="catmgr-overlay" id="catmgr-overlay">
+    <div class="catmgr-modal">
+      <div class="catmgr-head">
+        <h3>Manage Categories</h3>
+        <button class="close-btn" id="catmgr-close">✕</button>
+      </div>
+      <div class="catmgr-list" id="catmgr-list"></div>
+      <div class="catmgr-foot">
+        <button class="catmgr-add-btn" id="catmgr-add">+ Add category</button>
+        <button class="catmgr-save-btn" id="catmgr-save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notes modal -->
+  <div class="notes-overlay" id="notes-overlay">
+    <div class="notes-modal">
+      <div class="notes-modal-head">
+        <span class="task-name" id="notes-task-name"></span>
+        <button class="close-btn" id="notes-close">✕</button>
+      </div>
+      <textarea class="notes-textarea" id="notes-textarea" placeholder="Add notes, sub-steps, links, or context…"></textarea>
+      <div class="notes-modal-foot">
+        <button class="notes-cancel-btn" id="notes-cancel">Cancel</button>
+        <button class="notes-save-btn" id="notes-save">Save notes</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <button class="foot-btn" id="export-btn">Back up tasks</button>
+    <button class="foot-btn" id="export-csv-btn">Export to CSV</button>
+    <button class="foot-btn" id="import-btn">Restore backup</button>
+    <button class="foot-btn" id="catmgr-btn">Manage categories</button>
+    <button class="foot-btn danger" id="reset-btn">Clear all</button>
+    <input type="file" id="import-file" accept="application/json,.json" hidden />
+    <div class="saving" id="saving"></div>
+  </footer>
+</div>
+
+<script>
+/* ---------- Categories ---------- */
+const DEFAULT_CATS = [
+  {name:'Yard Work',         fg:'#4f7a3a', bg:'rgba(79,122,58,.14)'},
+  {name:'Home Maintenance',  fg:'#a85a32', bg:'rgba(168,90,50,.14)'},
+  {name:'Biggie Maintenance',fg:'#3a6ea5', bg:'rgba(58,110,165,.14)'},
+  {name:'Frieda Maintenance',fg:'#7a4e86', bg:'rgba(122,78,134,.15)'},
+  {name:'326 Rental Management',fg:'#2f7d6e',bg:'rgba(47,125,110,.14)'},
+  {name:'Taxes',             fg:'#5b6470', bg:'rgba(91,100,112,.16)'},
+  {name:'Social',            fg:'#c2557a', bg:'rgba(194,85,122,.14)'},
+  {name:'Parenting',         fg:'#b7821f', bg:'rgba(183,130,31,.16)'},
+  {name:'Financial Management',fg:'#556b2f',bg:'rgba(85,107,47,.16)'},
+  {name:'Miscellaneous',     fg:'#8a7968', bg:'rgba(138,121,104,.13)'},
+];
+const CAT_PALETTE=[['#e07000','rgba(224,112,0,.14)'],['#006080','rgba(0,96,128,.14)'],['#7a1060','rgba(122,16,96,.14)'],['#306030','rgba(48,96,48,.14)'],['#802000','rgba(128,32,0,.14)'],['#203080','rgba(32,48,128,.14)'],['#806000','rgba(128,96,0,.14)'],['#004060','rgba(0,64,96,.14)']];
+let _paletteIdx=0;
+function nextCatColor(){ const c=CAT_PALETTE[_paletteIdx%CAT_PALETTE.length]; _paletteIdx++; return c; }
+function cats(){ return state.cats||DEFAULT_CATS; }
+function catStyle(cat){ const c=cats().find(x=>x.name===cat); return c?[c.fg,c.bg]:['#a59a89','rgba(165,154,137,.12)']; }
+
+/* ---------- Storage ---------- */
+const KEY = 'taskPlanner.data.v2';
+const mem = {};
+const Store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return mem[k] ?? null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch { mem[k]=v; } },
+  del(k){ try { localStorage.removeItem(k); } catch { delete mem[k]; } }
+};
+
+/* ---------- State ---------- */
+let state = { tasks: [], cats: null };
+let draft = { imp: '3', urg: '3', effort: 'medium' };
+let budget = 0;          // minutes; 0 = Any
+let currentFilter = '';  // category filter for All tasks
+const EFFORT_MIN = { quick: 15, medium: 45, deep: 90 };
+
+const uid = () => Math.random().toString(36).slice(2,10);
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const todayStr = () => ymd(new Date());
+const parseYmd = s => { const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); };
+const dayDiff = (a,b) => Math.round((parseYmd(b)-parseYmd(a))/86400000);
+const estMin = t => EFFORT_MIN[t.effort] ?? 45;
+const fmtMin = m => m < 60 ? `${m}m` : (m%60===0 ? `${m/60}h` : `${Math.floor(m/60)}h ${m%60}m`);
+const lvlClass = v => v<=2 ? 'lvl-hi' : (v===3 ? 'lvl-mid' : 'lvl-lo');
+
+function migrate(){
+  const old = { high:2, medium:3, low:4 };
+  if (!state.cats) state.cats = DEFAULT_CATS.map(c=>({...c}));
+  state.tasks.forEach(t => {
+    if (t.importance == null) t.importance = old[t.priority] ?? 3;
+    if (t.urgency == null)    t.urgency    = old[t.priority] ?? 3;
+    if (t.category == null)   t.category   = '';
+    if (t.effort == null)     t.effort     = 'medium';
+    if (t.notes == null)      t.notes      = '';
+    if (t.recur == null)      t.recur      = null;
+    if (t.category === 'Auto Maintenance') t.category = 'Frieda Maintenance';
+  });
+}
+function load(){
+  const raw = Store.get(KEY);
+  if (raw) { try { const p = JSON.parse(raw); if (p && Array.isArray(p.tasks)) state = p; } catch {} }
+  migrate(); renderAll();
+}
+let saveTimer;
+function save(){
+  Store.set(KEY, JSON.stringify(state));
+  const el = document.getElementById('saving');
+  el.textContent = 'Saved ✓'; el.style.opacity = 1;
+  clearTimeout(saveTimer); saveTimer = setTimeout(()=> el.style.opacity = 0, 1300);
+}
+
+/* ---------- Mutations ---------- */
+function addTask(){
+  const input = document.getElementById('new-title');
+  const title = input.value.trim(); if (!title) return;
+  const notesInput = document.getElementById('new-notes');
+  state.tasks.unshift({
+    id: uid(), title,
+    importance: Number(draft.imp), urgency: Number(draft.urg),
+    effort: draft.effort, category: document.getElementById('new-cat').value,
+    due: document.getElementById('new-due').value || null,
+    created: todayStr(), done: false, completedAt: null, pinnedFor: null,
+    notes: notesInput.value.trim(), recur: null
+  });
+  input.value=''; document.getElementById('new-due').value=''; notesInput.value='';
+  save(); renderAll(); input.focus();
+}
+function setImp(id,v){ const t=state.tasks.find(t=>t.id===id); if(!t)return; t.importance=Number(v); save(); renderAll(); }
+function setUrg(id,v){ const t=state.tasks.find(t=>t.id===id); if(!t)return; t.urgency=Number(v); save(); renderAll(); }
+function setEffort(id,v){ const t=state.tasks.find(t=>t.id===id); if(!t)return; t.effort=v; save(); renderAll(); }
+function setRecur(id,v){ const t=state.tasks.find(t=>t.id===id); if(!t)return; t.recur=v||null; save(); renderAll(); }
+
+function toggleDone(id){
+  const t=state.tasks.find(t=>t.id===id); if(!t)return;
+  t.done=!t.done; t.completedAt=t.done?new Date().toISOString():null;
+  if(t.done){ t.pinnedFor=null; if(t.recur) createRecurFollowup(t); }
+  save(); renderAll();
+}
+function createRecurFollowup(t){
+  const base = t.due ? new Date(parseYmd(t.due)) : new Date();
+  if(t.recur==='yearly')           base.setFullYear(base.getFullYear()+1);
+  else if(t.recur==='semi-annual') base.setMonth(base.getMonth()+6);
+  else if(t.recur==='quarterly')   base.setMonth(base.getMonth()+3);
+  else if(t.recur==='monthly')     base.setMonth(base.getMonth()+1);
+  else if(t.recur==='weekly')      base.setDate(base.getDate()+7);
+  state.tasks.unshift({ id:uid(), title:t.title, importance:4, urgency:5,
+    effort:t.effort, category:t.category, due:ymd(base),
+    created:todayStr(), done:false, completedAt:null, pinnedFor:null,
+    notes:t.notes, recur:t.recur });
+}
+function cycleRecur(id){
+  const t=state.tasks.find(t=>t.id===id); if(!t)return;
+  const order=[null,'yearly','semi-annual','quarterly','monthly','weekly'];
+  t.recur=order[(order.indexOf(t.recur)+1)%order.length];
+  save(); renderAll();
+}
+function del(id){ state.tasks=state.tasks.filter(t=>t.id!==id); save(); renderAll(); }
+function cycleLvl(id,field){ const t=state.tasks.find(t=>t.id===id); if(!t)return; t[field]=t[field]>=5?1:t[field]+1; save(); renderAll(); }
+function cycleEffort(id){ const o=['quick','medium','deep']; const t=state.tasks.find(t=>t.id===id); if(!t)return; t.effort=o[(o.indexOf(t.effort)+1)%3]; save(); renderAll(); }
+function setDue(id,v){ const t=state.tasks.find(t=>t.id===id); if(!t)return; t.due=v||null; save(); renderAll(); }
+function setCat(id,v){ const t=state.tasks.find(t=>t.id===id); if(!t)return; t.category=v; save(); renderAll(); }
+function togglePin(id){ const t=state.tasks.find(t=>t.id===id); if(!t)return; const day=document.getElementById('plan-date').value||todayStr(); t.pinnedFor=(t.pinnedFor===day)?null:day; save(); renderAll(); }
+
+/* ---------- Scoring ----------
+   Display scale: 1 = highest priority, 5 = lowest (for both importance and urgency).
+   effectiveUrgency nudges the urgency value DOWN toward 1 (more urgent) based on
+   due-date proximity and age. Importance is never nudged. */
+
+// Nudge windows (days before due date where nudging begins) by recur type
+const RECUR_WINDOWS = { yearly: 61, 'semi-annual': 30, quarterly: 30, monthly: 9, weekly: 3 };
+
+function effectiveUrgency(t, day){
+  let urg = t.urgency;                        // start at base (1–5, 1 = most urgent)
+  const daysLeft = t.due ? dayDiff(day, t.due) : null;
+
+  if (t.recur && t.due){
+    // Recurrence-aware: stay quiet, then linear nudge toward 1 inside the window
+    const w = RECUR_WINDOWS[t.recur] ?? 9;
+    if (daysLeft < 0){
+      urg = 1;                                // overdue → max urgency
+    } else if (daysLeft < w){
+      urg = Math.max(1, urg - 4 * (w - daysLeft) / w);
+    }
+    // Outside window: no change; stays at base
+  } else {
+    // Non-recurring: stepped due-date nudge + gentle age nudge
+    if (daysLeft !== null){
+      let nudge = 0;
+      if      (daysLeft < 0)       nudge = 4;
+      else if (daysLeft === 0)      nudge = 3;
+      else if (daysLeft <= 2)       nudge = 2;
+      else if (daysLeft <= 7)       nudge = 1;
+      else if (daysLeft <= 14)      nudge = 0.5;
+      urg = Math.max(1, urg - nudge);
+    }
+    // Age nudge: −0.5 per week, capped at −2
+    const age = Math.max(0, dayDiff(t.created, day));
+    urg = Math.max(1, urg - Math.min(age / 7 * 0.5, 2));
+  }
+  return Math.max(1, Math.min(5, urg));
+}
+
+function score(t, day){
+  if (t.done) return { score:-1, reason:null };
+  const eu = effectiveUrgency(t, day);        // 1..5 (effective, display scale)
+  const impS = 6 - t.importance;              // convert to sort-score: lower imp# → higher score
+  const urgS = 6 - eu;
+  let s = impS + urgS;                        // 2..10, higher = higher priority
+  const d = t.due ? dayDiff(day, t.due) : null;
+  const age = Math.max(0, dayDiff(t.created, day));
+  let reason;
+  if (t.pinnedFor === day){ s += 1000; reason='Pinned'; }
+  else if (d !== null && d < 0) reason='Overdue';
+  else if (d === 0)              reason='Due today';
+  else if (d !== null && d <= 2) reason='Due soon';
+  else if (t.importance <= 2)    reason='High importance';
+  else if (eu <= 2)              reason='Urgent';
+  else if (age >= 14)            reason='Been waiting a while';
+  else                           reason='Worth doing';
+  return { score:s, reason };
+}
+
+/* ---------- Rendering ---------- */
+const IC_CHECK='<svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>';
+const IC_PIN='<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M14 2l1.5 1.5L13 6l4 4 2.5-2.5L21 9l-5 5 1 6-3-2-4 4-1-1 4-4-2-3-6-1 5-5z"/></svg>';
+const IC_TRASH='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>';
+const IC_NOTES='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg>';
+
+function catOptionsHTML(){ return '<option value="">+ category</option>'+cats().map(c=>`<option value="${esc(c.name)}">${esc(c.name)}</option>`).join(''); }
+function dueLabel(due, day){
+  if(!due) return null;
+  const d=dayDiff(day,due); let txt;
+  if(d<0) txt=`${-d}d overdue`; else if(d===0) txt='due today'; else if(d===1) txt='due tomorrow';
+  else if(d<=14) txt=`due in ${d}d`; else txt=parseYmd(due).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  return { txt, overdue:d<0 };
+}
+function levelColors(v){ if(v<=2)return['#c8442e','rgba(200,68,46,.13)']; if(v===3)return['var(--ink-soft)','rgba(58,82,112,.11)']; return['var(--p-low)','rgba(61,122,74,.13)']; }
+
+function taskEl(t, opts={}){
+  const day=opts.day||todayStr();
+  const el=document.createElement('div');
+  el.className='task'+(t.done?' done':'')+(opts.suggested?' suggested':'');
+  el.style.animationDelay=(opts.i?Math.min(opts.i,8)*30:0)+'ms';
+  const dl=dueLabel(t.due,day); const pinnedHere=t.pinnedFor===day;
+  const eu=effectiveUrgency(t,day); const euR=Math.round(eu);
+  const completedDateStr=t.done&&t.completedAt
+    ? 'Completed '+new Date(t.completedAt).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'})
+    : '';
+  el.innerHTML=`
+    <div class="check" data-act="done">${IC_CHECK}</div>
+    <div class="body">
+      <div class="title-line">${esc(t.title)}${opts.reason?`<span class="reason">${opts.reason}</span>`:''}</div>
+      ${completedDateStr?`<div class="completed-date">${completedDateStr}</div>`:''}
+      <div class="meta">
+        <select class="chip-select" data-act="imp" title="Importance (1=highest) — never auto-adjusted"></select>
+        <select class="chip-select" data-act="urg" title="Urgency base (1=highest)"></select>
+        ${euR!==t.urgency?`<span class="eff-badge" title="Effective urgency after nudges">→${euR}</span>`:''}
+        <select class="cat-select" data-act="cat"></select>
+        <select class="chip-select" data-act="effort">
+          <option value="quick" ${t.effort==='quick'?'selected':''}>~15m</option>
+          <option value="medium" ${t.effort==='medium'?'selected':''}>~45m</option>
+          <option value="deep" ${t.effort==='deep'?'selected':''}>~1h30</option>
+        </select>
+        <span class="chip due ${dl&&dl.overdue?'overdue':''}" data-act="due"><label>${dl?dl.txt:'+ due'}<input type="date" value="${t.due||''}"/></label></span>
+        <select class="chip-select" data-act="recur">
+          <option value="" ${!t.recur?'selected':''}>↻ off</option>
+          <option value="yearly" ${t.recur==='yearly'?'selected':''}>↻ yearly</option>
+          <option value="semi-annual" ${t.recur==='semi-annual'?'selected':''}>↻ semi-annual</option>
+          <option value="quarterly" ${t.recur==='quarterly'?'selected':''}>↻ quarterly</option>
+          <option value="monthly" ${t.recur==='monthly'?'selected':''}>↻ monthly</option>
+          <option value="weekly" ${t.recur==='weekly'?'selected':''}>↻ weekly</option>
+        </select>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="icon-btn ${t.notes?'has-notes':''}" data-act="notes" title="${t.notes?'View/edit notes':'Add notes'}">${IC_NOTES}</button>
+      <button class="icon-btn ${pinnedHere?'pinned':''}" data-act="pin" title="Pin to this day">${IC_PIN}</button>
+      <button class="icon-btn" data-act="del" title="Delete">${IC_TRASH}</button>
+    </div>`;
+  // Populate imp select
+  const impSel=el.querySelector('[data-act=imp]');
+  [1,2,3,4,5].forEach(v=>{ const o=document.createElement('option'); o.value=v; o.textContent=`Imp ${v}`; if(v===t.importance)o.selected=true; impSel.appendChild(o); });
+  const [ifc,ibc]=levelColors(t.importance); impSel.style.color=ifc; impSel.style.background=ibc;
+  impSel.onchange=e=>{ setImp(t.id,e.target.value); const [c,b]=levelColors(Number(e.target.value)); e.target.style.color=c; e.target.style.background=b; };
+  // Populate urg select
+  const urgSel=el.querySelector('[data-act=urg]');
+  [1,2,3,4,5].forEach(v=>{ const o=document.createElement('option'); o.value=v; o.textContent=`Urg ${v}`; if(v===t.urgency)o.selected=true; urgSel.appendChild(o); });
+  const [ufc,ubc]=levelColors(t.urgency); urgSel.style.color=ufc; urgSel.style.background=ubc;
+  urgSel.onchange=e=>{ setUrg(t.id,e.target.value); const [c,b]=levelColors(Number(e.target.value)); e.target.style.color=c; e.target.style.background=b; };
+  // Effort select
+  const effortSel=el.querySelector('[data-act=effort]');
+  effortSel.style.color='var(--ink-soft)'; effortSel.style.background='rgba(58,82,112,.11)';
+  effortSel.onchange=e=>setEffort(t.id,e.target.value);
+  // Cat select
+  const catSel=el.querySelector('select.cat-select');
+  catSel.innerHTML=catOptionsHTML(); catSel.value=t.category||'';
+  const [fg,bg]=catStyle(t.category); catSel.style.color=fg; catSel.style.background=bg;
+  catSel.onchange=e=>setCat(t.id,e.target.value);
+  // Recur select
+  const recurSel=el.querySelector('[data-act=recur]');
+  recurSel.style.color=t.recur?'var(--teal)':'var(--ink-faint)';
+  recurSel.style.background=t.recur?'rgba(3,105,161,.12)':'rgba(58,82,112,.08)';
+  recurSel.onchange=e=>setRecur(t.id,e.target.value);
+  // Other handlers
+  el.querySelector('[data-act=done]').onclick=()=>toggleDone(t.id);
+  el.querySelector('[data-act=pin]').onclick=()=>togglePin(t.id);
+  el.querySelector('[data-act=del]').onclick=()=>del(t.id);
+  el.querySelector('[data-act=notes]').onclick=()=>openNotes(t.id);
+  el.querySelector('.chip.due input').onchange=e=>setDue(t.id,e.target.value);
+  // Drag
+  el.draggable=true;
+  el.dataset.taskId=t.id;
+  el.addEventListener('dragstart',e=>{ dragTaskId=t.id; el.classList.add('dragging'); e.dataTransfer.effectAllowed='move'; showDropZones(true); });
+  el.addEventListener('dragend',()=>{ dragTaskId=null; el.classList.remove('dragging'); showDropZones(false); });
+  return el;
+}
+
+function renderAll(){
+  const day=document.getElementById('plan-date').value||todayStr();
+  document.getElementById('today-label').textContent=parseYmd(todayStr()).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
+
+  const open=state.tasks.filter(t=>!t.done);
+  const doneToday=state.tasks.filter(t=>t.done&&t.completedAt&&ymd(new Date(t.completedAt))===todayStr());
+  document.getElementById('stats').innerHTML=
+    `<span><b>${open.length}</b> open</span><span class="dot">•</span>`+
+    `<span><b>${doneToday.length}</b> done today</span><span class="dot">•</span>`+
+    `<span><b>${state.tasks.filter(t=>t.done).length}</b> all-time</span>`;
+
+  // suggestions (always over all open tasks, ignoring the category filter)
+  const scored=open.map(t=>({t,...score(t,day)})).sort((a,b)=>b.score-a.score);
+  const sl=document.getElementById('suggest-list'); sl.innerHTML='';
+  const summary=document.getElementById('plan-summary');
+  const ftitle=document.getElementById('focus-title');
+  if (!scored.length){
+    ftitle.textContent='Suggested focus'; summary.innerHTML=''; document.getElementById('suggest-count').textContent='';
+    sl.innerHTML=`<div class="empty"><span class="big">Nothing to suggest yet</span>Add a few tasks and they'll be ranked here.</div>`;
+  } else if (budget===0){
+    ftitle.textContent='Suggested focus'; summary.innerHTML='';
+    const top=scored.slice(0,5);
+    document.getElementById('suggest-count').textContent=`${top.length} picked`;
+    top.forEach((s,i)=>sl.appendChild(taskEl(s.t,{suggested:true,reason:s.reason,day,i})));
+  } else {
+    ftitle.textContent=`Plan for ${fmtMin(budget)}`;
+    let remaining=budget, used=0; const plan=[], tooBig=[];
+    for (const s of scored){ const m=estMin(s.t);
+      if (m<=remaining){ plan.push(s); remaining-=m; used+=m; } else if (tooBig.length<2) tooBig.push(s.t); }
+    document.getElementById('suggest-count').textContent=`${plan.length} fit`;
+    summary.innerHTML=`<b>${plan.length}</b> task${plan.length!==1?'s':''} · fills <b>${fmtMin(used)}</b> of ${fmtMin(budget)}`+
+      `<div class="bar"><i style="width:${Math.min(100,Math.round(used/budget*100))}%"></i></div>`+
+      (tooBig.length?`<div class="toobig">Needs a longer block: <b>${esc(tooBig.map(t=>t.title).join(', '))}</b></div>`:'');
+    if (!plan.length) sl.innerHTML=`<div class="empty"><span class="big">Nothing fits ${fmtMin(budget)}</span>Try a longer block, or shorten a task's time.</div>`;
+    else plan.forEach((s,i)=>sl.appendChild(taskEl(s.t,{suggested:true,reason:s.reason,day,i})));
+  }
+
+  // category filter bar (only categories currently in use among open tasks)
+  const usedCats=cats().map(c=>c.name).filter(c=>open.some(t=>t.category===c));
+  if (currentFilter && !usedCats.includes(currentFilter)) currentFilter='';
+  const fb=document.getElementById('cat-filter');
+  if (usedCats.length){
+    fb.style.display='flex'; fb.innerHTML='';
+    const mk=(label,val)=>{ const b=document.createElement('button'); b.textContent=label; if(currentFilter===val)b.classList.add('on'); b.onclick=()=>{currentFilter=val;renderAll();}; return b; };
+    fb.appendChild(mk('All','')); usedCats.forEach(c=>fb.appendChild(mk(c,c)));
+  } else fb.style.display='none';
+
+  const shown = currentFilter ? open.filter(t=>t.category===currentFilter) : open;
+  const bl=document.getElementById('backlog-list'); bl.innerHTML='';
+  document.getElementById('backlog-count').textContent=shown.length?`${shown.length}`:'';
+  if (!shown.length) bl.innerHTML=`<div class="empty"><span class="big">${open.length?'Nothing here':'All clear'}</span>${open.length?'No tasks in this category.':'No open tasks. Nice.'}</div>`;
+  else shown.forEach((t,i)=>bl.appendChild(taskEl(t,{day,i})));
+
+  const done=state.tasks.filter(t=>t.done).sort((a,b)=>new Date(b.completedAt)-new Date(a.completedAt));
+  const dlst=document.getElementById('done-list'); dlst.innerHTML='';
+  document.getElementById('done-toggle').textContent=(dlst.classList.contains('open')?'hide ▴':'show ▾')+(done.length?` (${done.length})`:'');
+  done.forEach((t,i)=>dlst.appendChild(taskEl(t,{day,i})));
+}
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- Backup / restore ---------- */
+function exportTasks(){
+  const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=`task-planner-backup-${todayStr()}.json`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function exportCSV(){
+  const effortLabel={quick:'~15m',medium:'~45m',deep:'~1h30'};
+  const esc2=s=>s==null?'':String(s).includes(',')||String(s).includes('"')||String(s).includes('\n')?`"${String(s).replace(/"/g,'""')}"`:String(s);
+  const header='Title,Importance,Urgency,Category,Due Date,Est. Time,Recurrence,Done,Completed Date,Notes';
+  const rows=state.tasks.map(t=>[
+    esc2(t.title), t.importance, t.urgency, esc2(t.category), t.due||'',
+    effortLabel[t.effort]||'', t.recur||'',
+    t.done?'Yes':'No',
+    t.completedAt?new Date(t.completedAt).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}):'',
+    esc2(t.notes)
+  ].join(','));
+  const csv=[header,...rows].join('\n');
+  const blob=new Blob([csv],{type:'text/csv'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=`task-planner-${todayStr()}.csv`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function importTasks(file){
+  const r=new FileReader();
+  r.onload=()=>{ try{ const p=JSON.parse(r.result); if(!p||!Array.isArray(p.tasks)) throw 0;
+    if(confirm(`Restore ${p.tasks.length} task(s) from this backup? This replaces your current list.`)){ state=p; migrate(); save(); renderAll(); }
+  }catch{ alert('That file doesn\u2019t look like a valid backup.'); } };
+  r.readAsText(file);
+}
+
+/* ---------- Wiring ---------- */
+// composer dropdown populated after load() so dynamic cats are available
+document.getElementById('add-btn').onclick=addTask;
+document.getElementById('new-title').addEventListener('keydown',e=>{ if(e.key==='Enter') addTask(); });
+function bindSeg(id,key){ const seg=document.getElementById(id); seg.querySelectorAll('button').forEach(b=>b.onclick=()=>{ seg.querySelectorAll('button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); draft[key]=b.dataset.v; }); }
+bindSeg('seg-imp','imp'); bindSeg('seg-urg','urg'); bindSeg('seg-effort','effort');
+
+const timeBtns=document.getElementById('time-btns');
+timeBtns.querySelectorAll('button').forEach(b=>b.onclick=()=>{ timeBtns.querySelectorAll('button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); budget=Number(b.dataset.m); renderAll(); });
+
+const planDate=document.getElementById('plan-date'); planDate.value=todayStr(); planDate.onchange=renderAll;
+document.getElementById('done-toggle').onclick=()=>{ document.getElementById('done-list').classList.toggle('open'); renderAll(); };
+document.getElementById('export-btn').onclick=exportTasks;
+document.getElementById('export-csv-btn').onclick=exportCSV;
+document.getElementById('import-btn').onclick=()=>document.getElementById('import-file').click();
+document.getElementById('import-file').onchange=e=>{ if(e.target.files[0]) importTasks(e.target.files[0]); e.target.value=''; };
+document.getElementById('reset-btn').onclick=()=>{ if(confirm('Delete all tasks? This cannot be undone.')){ state={tasks:[]}; Store.del(KEY); renderAll(); } };
+
+/* ---------- Drag and drop ---------- */
+let dragTaskId = null;
+function showDropZones(visible){
+  document.getElementById('focus-drop-zone').classList.toggle('visible', visible);
+  document.getElementById('backlog-drop-zone').classList.toggle('visible', visible);
+}
+function setupDropZone(id, onDrop){
+  const el=document.getElementById(id);
+  el.addEventListener('dragover',e=>{ e.preventDefault(); el.classList.add('over'); });
+  el.addEventListener('dragleave',()=>el.classList.remove('over'));
+  el.addEventListener('drop',e=>{ e.preventDefault(); el.classList.remove('over'); if(dragTaskId) onDrop(dragTaskId); });
+}
+function initDropZones(){
+  setupDropZone('focus-drop-zone', id=>{
+    const t=state.tasks.find(t=>t.id===id); if(!t||t.done)return;
+    const day=document.getElementById('plan-date').value||todayStr();
+    if(t.pinnedFor!==day){ t.pinnedFor=day; save(); renderAll(); }
+  });
+  setupDropZone('backlog-drop-zone', id=>{
+    const t=state.tasks.find(t=>t.id===id); if(!t)return;
+    if(t.pinnedFor){ t.pinnedFor=null; save(); renderAll(); }
+  });
+}
+
+/* ---------- Category manager ---------- */
+function openCatMgr(){
+  const list=document.getElementById('catmgr-list'); list.innerHTML='';
+  cats().forEach((c,i)=>{
+    const row=document.createElement('div'); row.className='catmgr-row'; row.dataset.i=i;
+    row.innerHTML=`<span class="catmgr-swatch" style="background:${c.fg}"></span><input class="catmgr-input" value="${esc(c.name)}" data-orig="${esc(c.name)}"/><button class="catmgr-del" title="Delete">✕</button>`;
+    row.querySelector('.catmgr-del').onclick=()=>{ if(confirm(`Delete "${c.name}"? Tasks in this category will become uncategorized.`)){ row.remove(); } };
+    list.appendChild(row);
+  });
+  document.getElementById('catmgr-overlay').classList.add('open');
+}
+function closeCatMgr(){ document.getElementById('catmgr-overlay').classList.remove('open'); }
+function saveCatMgr(){
+  const rows=[...document.querySelectorAll('#catmgr-list .catmgr-row')];
+  const newCats=rows.map(row=>{
+    const orig=row.querySelector('input').dataset.orig;
+    const name=row.querySelector('input').value.trim();
+    const existing=cats().find(c=>c.name===orig);
+    if(existing) return {...existing, name: name||orig};
+    const fg=row.dataset.fg||CAT_PALETTE[0][0]; const bg=row.dataset.bg||CAT_PALETTE[0][1];
+    return {name: name||'New Category', fg, bg};
+  }).filter(c=>c.name);
+  // remap tasks that had renamed categories
+  rows.forEach(row=>{
+    const orig=row.querySelector('input').dataset.orig;
+    const name=row.querySelector('input').value.trim();
+    if(orig && name && orig!==name) state.tasks.forEach(t=>{ if(t.category===orig) t.category=name; });
+  });
+  state.cats=newCats;
+  save(); renderAll(); closeCatMgr();
+  // refresh composer dropdown
+  document.getElementById('new-cat').innerHTML=catOptionsHTML();
+}
+document.getElementById('catmgr-btn').onclick=openCatMgr;
+document.getElementById('catmgr-close').onclick=closeCatMgr;
+document.getElementById('catmgr-save').onclick=saveCatMgr;
+document.getElementById('catmgr-overlay').onclick=e=>{ if(e.target===document.getElementById('catmgr-overlay')) closeCatMgr(); };
+document.getElementById('catmgr-add').onclick=()=>{
+  const list=document.getElementById('catmgr-list');
+  const [fg,bg]=nextCatColor();
+  const row=document.createElement('div'); row.className='catmgr-row';
+  row.innerHTML=`<span class="catmgr-swatch" style="background:${fg}"></span><input class="catmgr-input" value="" placeholder="Category name" data-orig=""/><button class="catmgr-del" title="Delete">✕</button>`;
+  row.querySelector('.catmgr-del').onclick=()=>row.remove();
+  // store color for later
+  row.dataset.fg=fg; row.dataset.bg=bg;
+  list.appendChild(row);
+  row.querySelector('input').focus();
+};
+
+/* ---------- Notes modal ---------- */
+let notesTaskId = null;
+function openNotes(id){
+  const t = state.tasks.find(t=>t.id===id); if(!t) return;
+  notesTaskId = id;
+  document.getElementById('notes-task-name').textContent = t.title;
+  document.getElementById('notes-textarea').value = t.notes || '';
+  document.getElementById('notes-overlay').classList.add('open');
+  setTimeout(()=>document.getElementById('notes-textarea').focus(), 50);
+}
+function closeNotes(){ document.getElementById('notes-overlay').classList.remove('open'); notesTaskId=null; }
+function saveNotes(){
+  const t=state.tasks.find(t=>t.id===notesTaskId); if(!t) return;
+  t.notes=document.getElementById('notes-textarea').value.trim();
+  save(); renderAll(); closeNotes();
+}
+document.getElementById('notes-save').onclick=saveNotes;
+document.getElementById('notes-cancel').onclick=closeNotes;
+document.getElementById('notes-close').onclick=closeNotes;
+document.getElementById('notes-overlay').onclick=e=>{ if(e.target===document.getElementById('notes-overlay')) closeNotes(); };
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeNotes(); });
+
+/* ---------- Installable on Android ---------- */
+try {
+  const icon='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#1a56db"/><path d="M52 96l28 28 60-64" fill="none" stroke="#e4f0fd" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+  const manifest={ name:'Task Planner', short_name:'Tasks', start_url:'.', scope:'.', display:'standalone', background_color:'#d4e4f5', theme_color:'#1a56db', icons:[{src:icon,sizes:'192x192',type:'image/svg+xml',purpose:'any'},{src:icon,sizes:'512x512',type:'image/svg+xml'}] };
+  const link=document.createElement('link'); link.rel='manifest';
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(manifest)],{type:'application/manifest+json'}));
+  document.head.appendChild(link);
+} catch {}
+
+load();
+document.getElementById('new-cat').innerHTML=catOptionsHTML();
+initDropZones();
+</script>
